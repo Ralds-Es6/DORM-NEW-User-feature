@@ -18,15 +18,15 @@ const studentSchema = new mongoose.Schema(
     },
     course: {
       type: String,
-      required: true,
+      required: false,
     },
     year: {
       type: String,
-      required: true,
+      required: false,
     },
     contactNumber: {
       type: String,
-      required: true,
+      required: false,
     },
     status: {
       type: String,
@@ -38,6 +38,11 @@ const studentSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Room',
     },
+    user: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      required: true,
+    }
   },
   {
     timestamps: true,

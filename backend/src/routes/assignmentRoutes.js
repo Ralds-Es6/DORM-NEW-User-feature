@@ -4,19 +4,21 @@ import {
   getAssignmentById,
   createAssignment,
   updateAssignment,
-  deleteAssignment
+  deleteAssignment,
+  getPendingAssignments
 } from '../controllers/roomAssignmentController.js';
-import { protect } from '../middleware/authMiddleware.js';
+import { protect, admin } from '../middleware/authMiddleware.js';
 
 const router = express.Router();
 
-router.route('/')
-  .get(protect, getAssignments)
-  .post(protect, createAssignment);
+// Routes accessible by all authenticated users
+router.get('/', protect, getAssignments);
+router.post('/', protect, createAssignment);
 
-router.route('/:id')
-  .get(protect, getAssignmentById)
-  .put(protect, updateAssignment)
-  .delete(protect, deleteAssignment);
+// Admin only routes
+router.get('/pending', protect, admin, getPendingAssignments);
+router.get('/:id', protect, admin, getAssignmentById);
+router.put('/:id', protect, admin, updateAssignment);
+router.delete('/:id', protect, admin, deleteAssignment);
 
 export default router;

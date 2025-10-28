@@ -21,3 +21,27 @@ export const protect = async (req, res, next) => {
     throw new Error('Not authorized, no token');
   }
 };
+
+export const admin = (req, res, next) => {
+  if (req.user && (req.user.isAdmin || req.user.role === 'admin')) {
+    next();
+  } else {
+    res.status(403);
+    throw new Error('Not authorized as admin');
+  }
+};
+
+export const checkUserAccess = (req, res, next) => {
+  if (
+    req.user && (
+      req.user.isAdmin || 
+      req.user.role === 'admin' || 
+      req.user.id === req.params.userId
+    )
+  ) {
+    next();
+  } else {
+    res.status(403);
+    throw new Error('Not authorized to access this resource');
+  }
+};

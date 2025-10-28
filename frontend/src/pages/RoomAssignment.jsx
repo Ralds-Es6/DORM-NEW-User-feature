@@ -21,9 +21,22 @@ const RoomAssignment = () => {
     fetchData();
   }, []);
 
+  // Add focus effect to refresh data
+  useEffect(() => {
+    const handleFocus = () => {
+      fetchData();
+    };
+
+    window.addEventListener('focus', handleFocus);
+    return () => {
+      window.removeEventListener('focus', handleFocus);
+    };
+  }, []);
+
   const fetchData = async () => {
     try {
       setLoading(true);
+      setError(null); // Reset error state before fetching
       const [assignmentsData, roomsData, studentsData] = await Promise.all([
         getAssignments(),
         getRooms(),
@@ -32,9 +45,10 @@ const RoomAssignment = () => {
       setAssignments(assignmentsData);
       setRooms(roomsData);
       setStudents(studentsData);
-      setError(null);
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to fetch data');
+      console.error('Error fetching data:', err);
+      setError(err.message || 'Failed to fetch data');
+      toast.error(err.message || 'Failed to fetch data');
     } finally {
       setLoading(false);
     }
@@ -80,7 +94,11 @@ const RoomAssignment = () => {
   };
 
   const getUnassignedStudents = () => {
-    return students.filter(student => !student.currentRoom);
+    // Update the logic to check for students without active or pending assignments
+    const assignedStudentIds = assignments
+      .filter(a => ['active', 'pending'].includes(a.status))
+      .map(a => a.student?._id);
+    return students.filter(student => !assignedStudentIds.includes(student._id));
   };
 
   const filteredAssignments = assignments.filter(assignment => {

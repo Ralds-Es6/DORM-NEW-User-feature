@@ -1,22 +1,30 @@
 import express from 'express';
-import { 
+import {
   getRooms,
   getRoomById,
   createRoom,
   updateRoom,
-  deleteRoom
+  deleteRoom,
+  requestRoom,
+  getAvailableRooms,
+  getMyRoom
 } from '../controllers/roomController.js';
-import { protect } from '../middleware/authMiddleware.js';
+import { protect, admin } from '../middleware/authMiddleware.js';
 
 const router = express.Router();
 
-router.route('/')
-  .get(protect, getRooms)
-  .post(protect, createRoom);
+// Public routes - both regular users and admins can access
+router.get('/', protect, getRooms);
+router.get('/available', protect, getAvailableRooms);
+router.get('/:id', protect, getRoomById);
 
-router.route('/:id')
-  .get(protect, getRoomById)
-  .put(protect, updateRoom)
-  .delete(protect, deleteRoom);
+// User routes - any authenticated user can access
+router.get('/my-room', protect, getMyRoom);
+router.post('/:id/request', protect, requestRoom);
+
+// Admin only routes
+router.post('/', protect, admin, createRoom);
+router.put('/:id', protect, admin, updateRoom);
+router.delete('/:id', protect, admin, deleteRoom);
 
 export default router;

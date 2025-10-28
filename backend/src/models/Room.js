@@ -55,11 +55,15 @@ const roomSchema = new mongoose.Schema(
       type: String,
       required: true,
       enum: {
-        values: ['available', 'occupied', 'maintenance'],
+        values: ['available', 'occupied', 'maintenance', 'pending'],
         message: '{VALUE} is not a valid status'
       },
       default: 'available'
-    }
+    },
+    currentOccupants: [{
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User'
+    }]
   },
   {
     timestamps: true

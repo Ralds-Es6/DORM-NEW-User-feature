@@ -25,10 +25,16 @@ const deleteAssignment = async (id) => {
   return response.data;
 };
 
+const getPendingAssignments = async () => {
+  const response = await api.get('/assignments/pending');
+  return response.data;
+};
+
 export {
   getAssignments,
   getAssignment,
   createAssignment,
   updateAssignment,
-  deleteAssignment
+  deleteAssignment,
+  getPendingAssignments
 };

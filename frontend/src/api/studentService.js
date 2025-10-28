@@ -10,6 +10,11 @@ const getStudentById = async (id) => {
   return response.data;
 };
 
+const getStudentByUserId = async (userId) => {
+  const response = await api.get(`/students/user/${userId}`);
+  return response.data;
+};
+
 const createStudent = async (studentData) => {
   const response = await api.post('/students', studentData);
   return response.data;
@@ -28,6 +33,7 @@ const deleteStudent = async (id) => {
 export {
   getStudents,
   getStudentById,
+  getStudentByUserId,
   createStudent,
   updateStudent,
   deleteStudent

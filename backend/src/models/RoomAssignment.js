@@ -2,9 +2,9 @@ import mongoose from 'mongoose';
 
 const roomAssignmentSchema = new mongoose.Schema(
   {
-    student: {
+    requestedBy: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: 'Student',
+      ref: 'User',
       required: true,
     },
     room: {
@@ -23,39 +23,71 @@ const roomAssignmentSchema = new mongoose.Schema(
     status: {
       type: String,
       required: true,
-      enum: ['pending', 'active', 'completed', 'cancelled'],
+      enum: ['pending', 'approved', 'rejected', 'active', 'completed'],
       default: 'pending',
     },
+    notes: {
+      type: String,
+    }
   },
   {
     timestamps: true,
   }
 );
 
-// Middleware to update room occupancy when assignment is created/updated
+// Middleware to handle room status updates when assignment status changes
 roomAssignmentSchema.pre('save', async function(next) {
-  if (this.isNew && this.status === 'active') {
-    const room = await this.model('Room').findById(this.room);
-    if (room) {
-      room.occupied = room.occupied + 1;
-      room.status = room.occupied >= room.capacity ? 'occupied' : 'available';
-      await room.save();
+  if (this.isModified('status')) {
+    const Room = this.model('Room');
+    const room = await Room.findById(this.room);
+    
+    if (!room) {
+      next(new Error('Room not found'));
+      return;
     }
-  }
-  next();
-});
 
-// Middleware to update room occupancy when assignment is cancelled/completed
-roomAssignmentSchema.pre('findOneAndUpdate', async function(next) {
-  const assignment = await this.model.findOne(this.getQuery());
-  if (assignment && assignment.status === 'active' && 
-      (this._update.status === 'cancelled' || this._update.status === 'completed')) {
-    const room = await this.model('Room').findById(assignment.room);
-    if (room) {
-      room.occupied = Math.max(0, room.occupied - 1);
-      room.status = room.occupied >= room.capacity ? 'occupied' : 'available';
-      await room.save();
+    // Store previous status for comparison
+    const previousStatus = this._previousStatus || this.status;
+
+    // Handle different status transitions
+    switch (this.status) {
+      case 'pending':
+        room.status = 'pending';
+        break;
+        
+      case 'approved':
+        if (previousStatus === 'pending') {
+          room.status = 'pending'; // Keep room pending until actual check-in
+        }
+        break;
+
+      case 'active':
+        if (['approved', 'pending'].includes(previousStatus)) {
+          room.occupied = room.occupied + 1;
+          if (!room.currentOccupants.includes(this.requestedBy)) {
+            room.currentOccupants.push(this.requestedBy);
+          }
+          room.status = room.occupied >= room.capacity ? 'occupied' : 'available';
+        }
+        break;
+
+      case 'completed':
+      case 'rejected':
+        if (['active', 'approved', 'pending'].includes(previousStatus)) {
+          if (previousStatus === 'active') {
+            room.occupied = Math.max(0, room.occupied - 1);
+            room.currentOccupants = room.currentOccupants.filter(
+              occupant => occupant.toString() !== this.requestedBy.toString()
+            );
+          }
+          room.status = room.occupied >= room.capacity ? 'occupied' : 'available';
+        }
+        break;
     }
+
+    await room.save();
+    // Store the current status for next comparison
+    this._previousStatus = this.status;
   }
   next();
 });

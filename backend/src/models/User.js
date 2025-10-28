@@ -17,6 +17,25 @@ const userSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+    role: {
+      type: String,
+      enum: ['admin', 'tenant'],
+      default: 'tenant'
+    },
+    isAdmin: {
+      type: Boolean,
+      default: false,
+    },
+    status: {
+      type: String,
+      enum: ['pending', 'approved', 'rejected'],
+      default: 'pending'
+    },
+    studentId: {
+      type: String,
+      unique: true,
+      sparse: true
+    }
   },
   {
     timestamps: true,

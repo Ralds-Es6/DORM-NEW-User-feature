@@ -37,24 +37,38 @@ const AssignmentForm = ({ rooms, students, onSubmit, onCancel }) => {
     
     setSubmitStatus({ loading: true, error: null, success: false });
     try {
-      await onSubmit(formData);
-      toast.success('Room assignment created successfully!');
+      await onSubmit({
+        studentId: formData.studentId,
+        roomId: formData.roomId,
+        startDate: formData.startDate,
+        endDate: formData.endDate
+      });
+      toast.success('Check-in request submitted! Waiting for admin approval.');
       setSubmitStatus({ loading: false, error: null, success: true });
-      // Reset success message after 3 seconds
-      setTimeout(() => {
-        setSubmitStatus(prev => ({ ...prev, success: false }));
-      }, 3000);
+      // Reset form
+      setFormData({
+        studentId: '',
+        roomId: '',
+        startDate: new Date().toISOString().split('T')[0],
+        endDate: ''
+      });
     } catch (error) {
-      toast.error(error.message || 'Failed to create assignment');
+      toast.error(error.message || 'Failed to submit check-in request');
       setSubmitStatus({ loading: false, error: error.message, success: false });
     }
   };
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
+      <div className="bg-blue-50 border border-blue-200 rounded-md p-4 mb-4">
+        <p className="text-sm text-blue-700">
+          Note: Your check-in request will need admin approval before it's finalized.
+        </p>
+      </div>
+
       {submitStatus.success && (
         <div className="p-3 bg-green-50 border border-green-200 rounded-md">
-          <p className="text-sm text-green-600">Room assignment created successfully!</p>
+          <p className="text-sm text-green-600">Check-in request submitted successfully! An admin will review your request.</p>
         </div>
       )}
       
@@ -148,7 +162,7 @@ const AssignmentForm = ({ rooms, students, onSubmit, onCancel }) => {
           disabled={submitStatus.loading}
           className="inline-flex w-full justify-center rounded-md border border-transparent bg-blue-600 px-4 py-2 text-base font-medium text-white shadow-sm hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 sm:col-start-2 sm:text-sm disabled:opacity-50"
         >
-          {submitStatus.loading ? 'Creating Assignment...' : 'Create Assignment'}
+          {submitStatus.loading ? 'Submitting Request...' : 'Submit Check-in Request'}
         </button>
         <button
           type="button"

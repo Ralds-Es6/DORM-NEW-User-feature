@@ -134,3 +134,97 @@ export const deleteRoom = async (req, res) => {
     res.status(500).json({ message: error.message });
   }
 };
+
+// @desc    Request room assignment
+// @route   POST /api/rooms/:id/request
+// @access  Private (Tenant only)
+export const requestRoom = async (req, res) => {
+  try {
+    const room = await Room.findById(req.params.id);
+    if (!room) {
+      res.status(404);
+      throw new Error('Room not found');
+    }
+
+    if (room.status !== 'available') {
+      res.status(400);
+      throw new Error('Room is not available for assignment');
+    }
+
+    const RoomAssignment = mongoose.model('RoomAssignment');
+    
+    // Check if user already has a pending or active assignment
+    const existingAssignment = await RoomAssignment.findOne({
+      requestedBy: req.user._id,
+      status: { $in: ['pending', 'approved', 'active'] }
+    });
+
+    if (existingAssignment) {
+      res.status(400);
+      throw new Error('You already have a pending or active room assignment');
+    }
+
+    const assignment = await RoomAssignment.create({
+      room: room._id,
+      requestedBy: req.user._id,
+      status: 'pending',
+      startDate: req.body.startDate,
+      endDate: req.body.endDate
+    });
+
+    // Mark the room as pending
+    room.status = 'pending';
+    await room.save();
+
+    const populatedAssignment = await RoomAssignment.findById(assignment._id)
+      .populate('room', 'number floor type')
+      .populate('requestedBy', 'name email');
+
+    res.status(201).json(populatedAssignment);
+  } catch (error) {
+    res.status(res.statusCode === 200 ? 500 : res.statusCode);
+    res.json({
+      message: error.message || 'Server Error',
+      stack: process.env.NODE_ENV === 'production' ? null : error.stack,
+    });
+  }
+};
+
+// @desc    Get available rooms
+// @route   GET /api/rooms/available
+// @access  Private
+export const getAvailableRooms = async (req, res) => {
+  try {
+    const rooms = await Room.find({ status: 'available' });
+    res.json(rooms);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// @desc    Get room status and history for a tenant
+// @route   GET /api/rooms/my-room
+// @access  Private (Tenant only)
+export const getMyRoom = async (req, res) => {
+  try {
+    const RoomAssignment = mongoose.model('RoomAssignment');
+    const assignments = await RoomAssignment.find({
+      requestedBy: req.user._id
+    })
+    .populate('room')
+    .sort({ createdAt: -1 });
+
+    const currentAssignment = assignments.find(a => 
+      ['pending', 'approved', 'active'].includes(a.status)
+    );
+
+    res.json({
+      currentAssignment,
+      history: assignments.filter(a => 
+        !['pending', 'approved', 'active'].includes(a.status)
+      )
+    });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};

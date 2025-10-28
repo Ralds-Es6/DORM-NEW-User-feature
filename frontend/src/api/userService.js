@@ -42,6 +42,11 @@ api.interceptors.response.use(
   }
 );
 
+export const getAllUsers = async () => {
+  const response = await api.get('/');
+  return response.data;
+};
+
 export const register = async (userData) => {
   const response = await api.post('/', userData);
   return response.data;

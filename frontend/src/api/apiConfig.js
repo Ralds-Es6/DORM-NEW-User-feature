@@ -7,36 +7,42 @@ const api = axios.create({
   headers: {
     'Content-Type': 'application/json',
   },
-  withCredentials: true
+  withCredentials: true,
 });
 
-// Add auth token to requests if it exists
+// 🔒 Add auth token (user or admin) to every request
 api.interceptors.request.use(
   (config) => {
+    // Try to get admin first, then user
+    const adminInfo = localStorage.getItem('adminInfo');
     const userInfo = localStorage.getItem('userInfo');
-    if (userInfo) {
-      const { token } = JSON.parse(userInfo);
+
+    let token = null;
+
+    if (adminInfo) {
+      token = JSON.parse(adminInfo).token;
+    } else if (userInfo) {
+      token = JSON.parse(userInfo).token;
+    }
+
+    if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
+
     return config;
   },
-  (error) => {
-    return Promise.reject(error);
-  }
+  (error) => Promise.reject(error)
 );
 
-// Add response interceptor for error handling
+// ⚙️ Handle errors nicely
 api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response) {
-      // Server responded with error
       throw new Error(error.response.data.message || 'An error occurred');
     } else if (error.request) {
-      // Request made but no response
       throw new Error('Unable to connect to the server. Please check your connection.');
     } else {
-      // Request setup error
       throw new Error('An error occurred while setting up the request.');
     }
   }

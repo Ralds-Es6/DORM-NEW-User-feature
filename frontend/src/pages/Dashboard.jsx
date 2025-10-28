@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { getRooms } from '../api/roomService';
-import { getStudents } from '../api/studentService';
 import { getAssignments } from '../api/assignmentService';
 
 const Dashboard = () => {
@@ -9,10 +8,9 @@ const Dashboard = () => {
     totalRooms: 0,
     availableRooms: 0,
     occupancyRate: 0,
-    totalStudents: 0,
-    assignedStudents: 0,
     pendingAssignments: 0,
-    recentAssignments: [],
+    activeAssignments: 0,
+    checkInHistory: []
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -24,30 +22,30 @@ const Dashboard = () => {
   const fetchDashboardData = async () => {
     try {
       setLoading(true);
-      const [rooms, students, assignments] = await Promise.all([
+      const [rooms, assignments] = await Promise.all([
         getRooms(),
-        getStudents(),
         getAssignments()
       ]);
 
-      const availableRooms = rooms.filter(room => room.occupied < room.capacity);
-      const assignedStudents = students.filter(student => student.currentRoom);
+      const availableRooms = rooms.filter(room => room.status === 'available');
       const pendingAssignments = assignments.filter(a => a.status === 'pending');
-      const recentAssignments = assignments
-        .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
-        .slice(0, 5);
+      const activeAssignments = assignments.filter(a => a.status === 'active');
+      
+      // Get all check-in history, sorted by date
+      const checkInHistory = assignments
+        .filter(a => ['approved', 'completed', 'active'].includes(a.status))
+        .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 
       const totalCapacity = rooms.reduce((sum, room) => sum + room.capacity, 0);
-      const totalOccupied = rooms.reduce((sum, room) => sum + room.occupied, 0);
+      const totalOccupied = activeAssignments.length;
 
       setStats({
         totalRooms: rooms.length,
         availableRooms: availableRooms.length,
         occupancyRate: totalCapacity ? Math.round((totalOccupied / totalCapacity) * 100) : 0,
-        totalStudents: students.length,
-        assignedStudents: assignedStudents.length,
         pendingAssignments: pendingAssignments.length,
-        recentAssignments,
+        activeAssignments: activeAssignments.length,
+        checkInHistory
       });
       setError(null);
     } catch (err) {
@@ -88,18 +86,16 @@ const Dashboard = () => {
             </span>
           </div>
           <p className="mt-2 text-3xl font-bold text-gray-900">
-            {stats.totalRooms - stats.availableRooms}/{stats.totalRooms}
+            {stats.activeAssignments}/{stats.totalRooms}
           </p>
           <p className="text-sm text-gray-500">Rooms occupied</p>
         </div>
 
-        {/* Student Stats */}
+        {/* Active Assignments */}
         <div className="bg-white rounded-lg shadow p-6">
-          <h3 className="text-lg font-medium text-gray-900">Occupants</h3>
-          <p className="mt-2 text-3xl font-bold text-gray-900">
-            {stats.assignedStudents}/{stats.totalStudents}
-          </p>
-          <p className="text-sm text-gray-500">Students assigned</p>
+          <h3 className="text-lg font-medium text-gray-900">Current Occupants</h3>
+          <p className="mt-2 text-3xl font-bold text-gray-900">{stats.activeAssignments}</p>
+          <p className="text-sm text-gray-500">Active check-ins</p>
         </div>
 
         {/* Available Rooms */}
@@ -113,36 +109,63 @@ const Dashboard = () => {
         <div className="bg-white rounded-lg shadow p-6">
           <h3 className="text-lg font-medium text-gray-900">Pending</h3>
           <p className="mt-2 text-3xl font-bold text-yellow-600">{stats.pendingAssignments}</p>
-          <p className="text-sm text-gray-500">Assignments to review</p>
+          <p className="text-sm text-gray-500">Requests to review</p>
         </div>
       </div>
 
-      {/* Recent Activity */}
-      <div className="bg-white rounded-lg shadow">
+      {/* Check-in History */}
+      <div className="bg-white rounded-lg shadow mt-8">
         <div className="px-6 py-4 border-b border-gray-200">
-          <h3 className="text-lg font-medium text-gray-900">Recent Assignments</h3>
+          <h3 className="text-lg font-medium text-gray-900">Check-in History</h3>
         </div>
-        <div className="divide-y divide-gray-200">
-          {stats.recentAssignments.map((assignment) => (
-            <div key={assignment._id} className="px-6 py-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-gray-900">
-                    {assignment.student?.name} → Room {assignment.room?.number}
-                  </p>
-                  <p className="text-sm text-gray-500">
-                    {new Date(assignment.startDate).toLocaleDateString()} - {new Date(assignment.endDate).toLocaleDateString()}
-                  </p>
-                </div>
-                <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium
-                  ${assignment.status === 'active' ? 'bg-green-100 text-green-800' :
-                    assignment.status === 'pending' ? 'bg-yellow-100 text-yellow-800' :
-                    'bg-gray-100 text-gray-800'}`}>
-                  {assignment.status}
-                </span>
-              </div>
+        <div className="p-6">
+          {stats.checkInHistory.length > 0 ? (
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-gray-200">
+                <thead className="bg-gray-50">
+                  <tr>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">User</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Room</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Check-in Date</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Check-out Date</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="bg-white divide-y divide-gray-200">
+                  {stats.checkInHistory.map((assignment) => (
+                    <tr key={assignment._id}>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <span className="text-sm text-gray-900">{assignment.requestedBy?.name || 'Unknown'}</span>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <span className="text-sm text-gray-900">Room {assignment.room?.number}</span>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <span className="text-sm text-gray-900">
+                          {new Date(assignment.startDate).toLocaleDateString()}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <span className="text-sm text-gray-900">
+                          {new Date(assignment.endDate).toLocaleDateString()}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full 
+                          ${assignment.status === 'active' ? 'bg-green-100 text-green-800' :
+                            assignment.status === 'completed' ? 'bg-gray-100 text-gray-800' :
+                            'bg-blue-100 text-blue-800'}`}>
+                          {assignment.status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-          ))}
+          ) : (
+            <p className="text-gray-500 text-center py-4">No check-in history available</p>
+          )}
         </div>
       </div>
     </div>

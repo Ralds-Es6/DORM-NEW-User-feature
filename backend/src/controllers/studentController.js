@@ -28,6 +28,22 @@ export const getStudentById = async (req, res) => {
   }
 };
 
+// @desc    Get student by user ID
+// @route   GET /api/students/user/:userId
+// @access  Private
+export const getStudentByUserId = async (req, res) => {
+  try {
+    const student = await Student.findOne({ user: req.params.userId }).populate('currentRoom', 'number');
+    if (student) {
+      res.json(student);
+    } else {
+      res.status(404).json({ message: 'No student record found for this user' });
+    }
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
 // @desc    Create new student
 // @route   POST /api/students
 // @access  Private

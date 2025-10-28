@@ -27,6 +27,7 @@ export const AuthProvider = ({ children }) => {
       }
 
       const data = await response.json();
+      // Store the entire response including studentId
       setUser(data);
       localStorage.setItem('userInfo', JSON.stringify(data));
     } catch (error) {
